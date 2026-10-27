@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Python 綜合練習與冒險者猜拳遊戲</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#f0f9ff',
+                            100: '#e0f2fe',
+                            400: '#38bdf8',
+                            500: '#06b6d4',
+                            600: '#0284c7',
+                            900: '#0c4a6e',
+                        },
+                        codebg: '#1e293b',
+                    },
+                    fontFamily: {
+                        mono: ['Fira Code', 'Consolas', 'Monaco', 'monospace'],
+                        sans: ['Inter', 'Microsoft JhengHei', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts for Code -->
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+        .code-input {
+            font-family: 'Fira Code', monospace;
+        }
+        .glass-panel {
+            background: rgba(30, 41, 59, 0.7);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans min-h-screen flex flex-col antialiased selection:bg-brand-500 selection:text-white">
+
+    <!-- Top Navigation Bar -->
+    <header class="sticky top-0 z-50 glass-panel border-b border-slate-800">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-brand-500 to-indigo-600 flex items-center justify-center text-white shadow-lg shadow-brand-500/20">
+                    <i class="fa-brands fa-python text-2xl"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg leading-tight bg-gradient-to-r from-cyan-400 to-blue-500 bg-clip-text text-transparent">Python 程式實戰學習營</h1>
+                    <p class="text-xs text-slate-400">基礎語法 ✕ 邏輯挑戰 ✕ 猜拳大對決</p>
+                </div>
+            </div>
+
+            <!-- Tab Buttons -->
+            <nav class="flex space-x-1 sm:space-x-2 bg-slate-900/80 p-1 rounded-xl border border-slate-800">
+                <button onclick="switchTab('practice')" id="tab-btn-practice" class="tab-btn px-3 py-1.5 sm:px-4 sm:py-2 text-xs sm:text-sm font-medium rounded-lg transition-all duration-200 flex items-center gap-2 bg-brand-600 text-white shadow-md">
+                    <i class="fa-solid fa-gamepad"></i>
+                    <span>🎮 互動練習區</span>
+                </button>
+                <button onclick="switchTab('solution')" id="tab-btn-solution" class="tab-btn px-3 py-1.5 sm:px-4 sm:py-2 text-xs sm:text-sm font-medium rounded-lg transition-all duration-200 text-slate-400 hover:text-white flex items-center gap-2">
+                    <i class="fa-solid fa-code"></i>
+                    <span>📄 完整程式碼/答案</span>
+                </button>
+                <button onclick="switchTab('download')" id="tab-btn-download" class="tab-btn px-3 py-1.5 sm:px-4 sm:py-2 text-xs sm:text-sm font-medium rounded-lg transition-all duration-200 text-slate-400 hover:text-white flex items-center gap-2">
+                    <i class="fa-solid fa-download"></i>
+                    <span>📥 下載專區</span>
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8">
+
+        <!-- TAB 1: 互動練習區 -->
+        <section id="tab-practice" class="space-y-8 transition-all duration-300">
+            <!-- 猜拳遊戲特別企劃面板 -->
+            <div class="relative overflow-hidden rounded-2xl bg-gradient-to-br from-slate-900 via-slate-900 to-indigo-950/80 border border-slate-800 p-6 sm:p-8 shadow-2xl">
+                <div class="absolute -top-24 -right-24 w-72 h-72 bg-brand-500/10 rounded-full blur-3xl pointer-events-none"></div>
+                
+                <div class="flex flex-col lg:flex-row gap-6 items-start justify-between border-b border-slate-800 pb-6 mb-6">
+                    <div>
+                        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-semibold bg-brand-500/10 text-cyan-400 border border-brand-500/20 mb-3">
+                            <i class="fa-solid fa-shield-halved"></i> 經典章節小專案
+                        </div>
+                        <h2 class="text-2xl sm:text-3xl font-bold text-white flex items-center gap-3">
+                            ✊✋✌️ 冒險者猜拳終極大對決
+                        </h2>
+                        <p class="text-slate-400 text-sm mt-1">練習 `input()`、`while` 條件判斷、`random.choice()` 實戰應用</p>
+                    </div>
+
+                    <!-- 遊戲設定項 -->
+                    <div class="flex flex-wrap items-center gap-4 bg-slate-950/60 p-3 rounded-xl border border-slate-800/80">
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs text-slate-400 font-medium">勝利條件：</span>
+                            <div class="inline-flex bg-slate-900 p-1 rounded-lg border border-slate-700">
+                                <button id="mode-3-btn" onclick="setRoundsMode(3)" class="px-3 py-1 text-xs font-semibold rounded-md bg-brand-500 text-white transition-all">3 勝制</button>
+                                <button id="mode-5-btn" onclick="setRoundsMode(5)" class="px-3 py-1 text-xs font-semibold rounded-md text-slate-400 hover:text-white transition-all">5 勝制</button>
+                            </div>
+                        </div>
+                        <button onclick="resetGame()" class="px-3 py-1.5 text-xs font-medium text-slate-300 bg-slate-800 hover:bg-slate-700 rounded-lg transition border border-slate-700 flex items-center gap-1.5">
+                            <i class="fa-solid fa-rotate-right"></i> 重置遊戲
+                        </button>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                    <!-- 左側：遊戲填空與模擬卡片 -->
+                    <div class="lg:col-span-7 space-y-4">
+                        <div class="bg-slate-950/80 rounded-xl p-4 border border-slate-800 font-mono text-sm space-y-3">
+                            <div class="text-xs text-slate-500 uppercase tracking-wider font-sans border-b border-slate-800 pb-2 mb-3 flex justify-between">
+                                <span><i class="fa-regular fa-file-code"></i> rock_paper_scissors.py (填空測試)</span>
+                                <span class="text-cyan-400">Python 3.11</span>
+                            </div>
+
+                            <!-- 填空 1 -->
+                            <div class="space-y-1">
+                                <p class="text-slate-400 text-xs font-sans"># 1. 玩家與裝備輸入</p>
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <span class="text-purple-400">name</span> = <input type="text" id="game-fill-1" value='input("請輸入冒險者名字：")' class="code-input bg-slate-900 border border-slate-700 rounded px-2 py-1 text-cyan-300 text-xs focus:outline-none focus:border-brand-500 flex-1 min-w-[200px]">
+                                </div>
+                            </div>
+
+                            <!-- 填空 2 -->
+                            <div class="space-y-1">
+                                <p class="text-slate-400 text-xs font-sans"># 2. 迴圈條件設定 (目標 <span id="target-win-text">3</span> 勝)</p>
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <span class="text-blue-400">while</span>
+                                    <input type="text" id="game-fill-2" class="code-input bg-slate-900 border border-slate-700 rounded px-2 py-1 text-emerald-300 text-xs focus:outline-none focus:border-brand-500 flex-1 min-w-[240px]">
+                                    <span class="text-blue-400">:</span>
+                                </div>
+                            </div>
+
+                            <!-- 填空 3 -->
+                            <div class="space-y-1">
+                                <p class="text-slate-400 text-xs font-sans"># 3. 電腦隨機出拳與平手判斷</p>
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <span class="text-purple-400">computer_choice</span> = <input type="text" id="game-fill-3" value="random.choice(options)" class="code-input bg-slate-900 border border-slate-700 rounded px-2 py-1 text-cyan-300 text-xs focus:outline-none focus:border-brand-500 flex-1 min-w-[200px]">
+                                </div>
+                                <div class="flex items-center gap-2 flex-wrap">
+                                    <span class="text-blue-400">if</span>
+                                    <input type="text" id="game-fill-4" value="player_choice == computer_choice" class="code-input bg-slate-900 border border-slate-700 rounded px-2 py-1 text-amber-300 text-xs focus:outline-none focus:border-brand-500 flex-1 min-w-[220px]">
+                                    <span class="text-blue-400">:</span>
+                                </div>
+                            </div>
+
+                            <button onclick="applyGameFillings()" class="w-full mt-2 py-2 bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-500 hover:to-indigo-500 text-white font-sans text-xs font-semibold rounded-lg shadow-lg shadow-brand-500/20 transition flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-play"></i> 套用填空並啟動模擬對決
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 右側：猜拳遊戲實體互動操作 UI -->
+                    <div class="lg:col-span-5 bg-slate-950/90 rounded-xl p-5 border border-slate-800 flex flex-col justify-between space-y-4">
+                        <div>
+                            <div class="flex justify-between items-center border-b border-slate-800 pb-3 mb-4">
+                                <h3 class="font-bold text-slate-200 text-sm flex items-center gap-2">
+                                    <i class="fa-solid fa-terminal text-cyan-400"></i> 戰鬥對決擂台
+                                </h3>
+                                <span id="game-status-badge" class="px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">對決中</span>
+                            </div>
+
+                            <!-- 計分板 -->
+                            <div class="grid grid-cols-2 gap-3 mb-4 text-center">
+                                <div class="bg-slate-900 p-3 rounded-lg border border-slate-800">
+                                    <div class="text-xs text-slate-400">冒險者 (<span id="disp-player-name">冒險者</span>)</div>
+                                    <div class="text-2xl font-black text-cyan-400 mt-1" id="disp-player-wins">0</div>
+                                </div>
+                                <div class="bg-slate-900 p-3 rounded-lg border border-slate-800">
+                                    <div class="text-xs text-slate-400">電腦魔王</div>
+                                    <div class="text-2xl font-black text-rose-400 mt-1" id="disp-computer-wins">0</div>
+                                </div>
+                            </div>
+
+                            <!-- 即時廣播/訊息顯示區 -->
+                            <div id="game-console-output" class="bg-slate-900/90 rounded-lg p-3 text-xs font-mono h-36 overflow-y-auto space-y-1.5 border border-slate-800 text-slate-300">
+                                <p class="text-slate-500">系統：請登入冒險者名稱並設定迴圈條件後開始對決...</p>
+                            </div>
+                        </div>
+
+                        <!-- 玩家出拳按鈕 -->
+                        <div class="space-y-2">
+                            <p class="text-xs text-slate-400 font-medium">請選擇你的出拳：</p>
+                            <div class="grid grid-cols-3 gap-2">
+                                <button onclick="playRound('剪刀')" class="rsp-btn py-2.5 px-2 bg-slate-800 hover:bg-slate-700 active:scale-95 text-white font-semibold rounded-xl border border-slate-700 transition flex flex-col items-center gap-1 text-xs">
+                                    <span class="text-lg">✌️</span>
+                                    <span>剪刀</span>
+                                </button>
+                                <button onclick="playRound('石頭')" class="rsp-btn py-2.5 px-2 bg-slate-800 hover:bg-slate-700 active:scale-95 text-white font-semibold rounded-xl border border-slate-700 transition flex flex-col items-center gap-1 text-xs">
+                                    <span class="text-lg">✊</span>
+                                    <span>石頭</span>
+                                </button>
+                                <button onclick="playRound('布')" class="rsp-btn py-2.5 px-2 bg-slate-800 hover:bg-slate-700 active:scale-95 text-white font-semibold rounded-xl border border-slate-700 transition flex flex-col items-center gap-1 text-xs">
+                                    <span class="text-lg">✋</span>
+                                    <span>布</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 分類題目選單與互動練習區 -->
+            <div class="space-y-6">
+                <div class="flex items-center justify-between border-b border-slate-800 pb-4">
+                    <h2 class="text-xl font-bold text-white flex items-center gap-2">
+                        <i class="fa-solid fa-list-check text-brand-400"></i> Python 基礎與進階語法題目組
+                    </h2>
+                    <span class="text-xs text-slate-400">填入關鍵程式碼並點擊執行，模擬 Python 直譯器輸出</span>
+                </div>
+
+                <!-- 題組卡片區 -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+
+                    <!-- 第一部分：基本輸入與轉型 -->
+                    <div class="space-y-4">
+                        <div class="flex items-center gap-2 text-cyan-400 font-semibold text-sm border-b border-cyan-500/20 pb-2">
+                            <i class="fa-solid fa-keyboard"></i> 第一部分：輸入與轉型練習
+                        </div>
+
+                        <!-- 題目 2 & 3 -->
+                        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3 hover:border-slate-700 transition">
+                            <div class="flex justify-between items-start">
+                                <h3 class="font-semibold text-white text-sm">題號 2 & 3: 西元換算年紀</h3>
+                                <span class="text-[10px] bg-slate-800 text-slate-400 px-2 py-0.5 rounded">int() 轉型</span>
+                            </div>
+                            <p class="text-xs text-slate-400">請詢問出生西元年份，轉成整數並計算今年 (2026年) 年紀。</p>
+                            <div class="bg-slate-950 p-2.5 rounded-lg border border-slate-800 font-mono text-xs space-y-1.5">
+                                <div>
+                                    <span class="text-purple-400">birth_year</span> = <input id="ex3-input-1" type="text" placeholder="int(input('...'))" class="code-input w-48 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-cyan-300 text-xs">
+                                </div>
+                                <div>
+                                    <span class="text-purple-400">age</span> = <input id="ex3-input-2" type="text" placeholder="2026 - birth_year" class="code-input w-36 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-emerald-300 text-xs">
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-2">
+                                <input id="ex3-test-val" type="number" value="2008" placeholder="輸入測試年份" class="w-28 bg-slate-950 border border-slate-800 rounded px-2 py-1 text-xs text-slate-300">
+                                <button onclick="runEx3()" class="flex-1 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs rounded font-medium border border-slate-700">執行驗證</button>
+                            </div>
+                            <div id="ex3-output" class="text-xs font-mono p-2 bg-slate-950 rounded border border-slate-900 text-slate-400 min-h-[32px]"></div>
+                        </div>
+
+                        <!-- 題目 6: BMI 計算器 -->
+                        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3 hover:border-slate-700 transition">
+                            <div class="flex justify-between items-start">
+                                <h3 class="font-semibold text-white text-sm">題號 6: BMI 計算器</h3>
+                                <span class="text-[10px] bg-slate-800 text-slate-400 px-2 py-0.5 rounded">float() & 平方</span>
+                            </div>
+                            <p class="text-xs text-slate-400">公式：體重(kg) / (身高(m) 的平方)。輸入身高 (cm) 並算出 BMI。</p>
+                            <div class="bg-slate-950 p-2.5 rounded-lg border border-slate-800 font-mono text-xs space-y-1.5">
+                                <div>
+                                    <span class="text-purple-400">height</span> = float(input("請輸入身高(cm)："))
+                                </div>
+                                <div>
+                                    <span class="text-purple-400">bmi</span> = <input id="ex6-input" type="text" placeholder="weight / ((height/100) ** 2)" class="code-input w-full bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-cyan-300 text-xs mt-1">
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <input id="ex6-h" type="number" value="175" placeholder="身高(cm)" class="bg-slate-950 border border-slate-800 rounded px-2 py-1 text-xs text-slate-300">
+                                <input id="ex6-w" type="number" value="65" placeholder="體重(kg)" class="bg-slate-950 border border-slate-800 rounded px-2 py-1 text-xs text-slate-300">
+                            </div>
+                            <button onclick="runEx6()" class="w-full py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs rounded font-medium border border-slate-700">計算 BMI</button>
+                            <div id="ex6-output" class="text-xs font-mono p-2 bg-slate-950 rounded border border-slate-900 text-slate-400 min-h-[32px]"></div>
+                        </div>
+
+                    </div>
+
+                    <!-- 第二部分：生活情境與 if 判斷式 -->
+                    <div class="space-y-4">
+                        <div class="flex items-center gap-2 text-indigo-400 font-semibold text-sm border-b border-indigo-500/20 pb-2">
+                            <i class="fa-solid fa-code-branch"></i> 第二部分：算術與 if 判斷
+                        </div>
+
+                        <!-- 題目 7: 分雞塊大挑戰 -->
+                        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3 hover:border-slate-700 transition">
+                            <div class="flex justify-between items-start">
+                                <h3 class="font-semibold text-white text-sm">題號 7: 雞塊平分</h3>
+                                <span class="text-[10px] bg-slate-800 text-slate-400 px-2 py-0.5 rounded">// 與 %</span>
+                            </div>
+                            <p class="text-xs text-slate-400">67 塊雞塊平分給 4 個人，求平分數量與剩餘塊數。</p>
+                            <div class="bg-slate-950 p-2.5 rounded-lg border border-slate-800 font-mono text-xs space-y-1">
+                                <div>分到：f"{<input id="ex7-fill-1" type="text" value="67 // 4" class="code-input w-20 bg-slate-900 border border-slate-700 rounded text-center text-amber-300">} 塊"</div>
+                                <div>剩下：f"{<input id="ex7-fill-2" type="text" value="67 % 4" class="code-input w-20 bg-slate-900 border border-slate-700 rounded text-center text-amber-300">} 塊"</div>
+                            </div>
+                            <button onclick="runEx7()" class="w-full py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs rounded font-medium border border-slate-700">執行計算</button>
+                            <div id="ex7-output" class="text-xs font-mono p-2 bg-slate-950 rounded border border-slate-900 text-slate-400 min-h-[32px]"></div>
+                        </div>
+
+                        <!-- 題目 9 & 10: 買珍奶與 WiFi 密碼 -->
+                        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3 hover:border-slate-700 transition">
+                            <div class="flex justify-between items-start">
+                                <h3 class="font-semibold text-white text-sm">題號 9 & 10: if...else 判斷</h3>
+                                <span class="text-[10px] bg-slate-800 text-slate-400 px-2 py-0.5 rounded">>= & ==</span>
+                            </div>
+                            <p class="text-xs text-slate-400">珍奶 65 元判斷口袋錢；WiFi 密碼等於 "8888" 判斷。</p>
+                            <div class="bg-slate-950 p-2.5 rounded-lg border border-slate-800 font-mono text-xs space-y-1.5">
+                                <div>
+                                    <span class="text-blue-400">if</span> money <input id="ex9-input" type="text" value=">= 65" class="code-input w-20 bg-slate-900 border border-slate-700 rounded px-1 text-emerald-300">:
+                                </div>
+                                <div class="text-slate-500 pl-4">print("太棒了，買得起珍奶！")</div>
+                                <div>
+                                    <span class="text-blue-400">if</span> pwd <input id="ex10-input" type="text" value='== "8888"' class="code-input w-24 bg-slate-900 border border-slate-700 rounded px-1 text-emerald-300">:
+                                </div>
+                                <div class="text-slate-500 pl-4">print("連線成功！")</div>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <input id="ex9-val" type="number" value="70" placeholder="零用錢" class="bg-slate-950 border border-slate-800 rounded px-2 py-1 text-xs text-slate-300">
+                                <input id="ex10-val" type="text" value="8888" placeholder="輸入 WiFi 密碼" class="bg-slate-950 border border-slate-800 rounded px-2 py-1 text-xs text-slate-300">
+                            </div>
+                            <button onclick="runEx910()" class="w-full py-1 bg-slate-800 hover:bg
