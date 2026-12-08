@@ -1,0 +1,1003 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Python 綜合練習：互動闖關大冒險</title>
+    <!-- 載入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 載入 Tone.js 用於互動音效 -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- 載入 Google Fonts (Noto Sans TC 與 Fira Code) -->
+    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;600&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 50%, #311042 100%);
+            min-height: 100vh;
+            color: #f8fafc;
+            overflow-x: hidden;
+        }
+        .font-code {
+            font-family: 'Fira Code', monospace;
+        }
+        /* 卡片進場與懸浮動畫 */
+        .stage-card {
+            background: rgba(30, 41, 59, 0.85);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(148, 163, 184, 0.2);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .stage-card.completed {
+            border-color: rgba(34, 197, 94, 0.6);
+            box-shadow: 0 0 20px rgba(34, 197, 94, 0.15);
+        }
+        /* 終端機輸出視窗 */
+        .terminal-box {
+            background-color: #090d16;
+            border-left: 4px solid #38bdf8;
+            font-family: 'Fira Code', 'Noto Sans TC', monospace;
+        }
+        /* 震動特效 (用於攻擊魔王與錯誤提示) */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-8px) rotate(-1deg); }
+            40%, 80% { transform: translateX(8px) rotate(1deg); }
+        }
+        .animate-shake {
+            animation: shake 0.4s ease-in-out;
+        }
+        /* 彈跳特效 */
+        @keyframes popIn {
+            0% { transform: scale(0.8); opacity: 0; }
+            70% { transform: scale(1.05); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop {
+            animation: popIn 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+        /* 寶貝球搖晃 */
+        @keyframes wobble {
+            0%, 100% { transform: rotate(0deg); }
+            25% { transform: rotate(-20deg); }
+            75% { transform: rotate(20deg); }
+        }
+        .animate-wobble {
+            animation: wobble 0.6s ease-in-out infinite;
+        }
+        /* 彩帶 Canvas */
+        #confetti-canvas {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 50;
+        }
+        /* 自訂捲軸 */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #475569;
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body class="pb-16">
+    <!-- 全破關彩帶特效畫布 -->
+    <canvas id="confetti-canvas"></canvas>
+
+    <!-- 頂部固定導覽與進度條 -->
+    <header class="sticky top-0 z-40 bg-slate-900/90 backdrop-blur-md border-b border-slate-700/80 shadow-lg">
+        <div class="max-w-4xl mx-auto px-4 py-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <div class="flex items-center gap-2">
+                    <span class="text-2xl">🐍</span>
+                    <h1 class="text-lg sm:text-xl font-black bg-clip-text text-transparent bg-gradient-to-r from-amber-300 via-emerald-300 to-sky-400">
+                        Python 綜合練習：互動闖關大冒險
+                    </h1>
+                </div>
+                <div class="flex items-center gap-3">
+                    <button id="sound-toggle" onclick="toggleSound()" class="px-3 py-1.5 rounded-full bg-slate-800 hover:bg-slate-700 text-xs font-bold border border-slate-600 transition flex items-center gap-1" title="切換音效">
+                        <span id="sound-icon">🔊</span> <span class="hidden sm:inline">音效開啟</span>
+                    </button>
+                    <div class="px-3 py-1.5 rounded-full bg-indigo-950 border border-indigo-500/50 text-xs sm:text-sm font-bold text-indigo-200">
+                        完成度：<span id="progress-text" class="text-amber-400">0</span> / 14 關
+                    </div>
+                </div>
+            </div>
+            <!-- 總進度條 -->
+            <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+                <div id="progress-bar" class="h-full bg-gradient-to-r from-emerald-400 via-sky-400 to-indigo-500 transition-all duration-500" style="width: 0%"></div>
+            </div>
+            <!-- 章節切換分頁 -->
+            <div class="grid grid-cols-3 gap-2 mt-3">
+                <button onclick="switchChapter(1)" id="tab-1" class="chapter-tab py-2 px-2 rounded-xl text-xs sm:text-sm font-bold transition bg-sky-600 text-white shadow-md">
+                    第一章：輸入與轉型 <span id="badge-ch1" class="ml-1 opacity-80">(0/6)</span>
+                </button>
+                <button onclick="switchChapter(2)" id="tab-2" class="chapter-tab py-2 px-2 rounded-xl text-xs sm:text-sm font-bold transition bg-slate-800 text-slate-300 hover:bg-slate-700">
+                    第二章：算術與判斷 <span id="badge-ch2" class="ml-1 opacity-80">(0/4)</span>
+                </button>
+                <button onclick="switchChapter(3)" id="tab-3" class="chapter-tab py-2 px-2 rounded-xl text-xs sm:text-sm font-bold transition bg-slate-800 text-slate-300 hover:bg-slate-700">
+                    第三章：串列與迴圈 <span id="badge-ch3" class="ml-1 opacity-80">(0/4)</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- 提示訊息框 (取代 alert) -->
+    <div id="toast-box" class="fixed bottom-5 right-5 z-50 transform translate-y-24 opacity-0 transition-all duration-300 bg-rose-600 text-white px-5 py-3 rounded-2xl shadow-2xl font-bold flex items-center gap-2 border border-rose-400">
+        <span>⚠️</span>
+        <span id="toast-msg">提示訊息</span>
+    </div>
+
+    <!-- 主內容區 -->
+    <main class="max-w-4xl mx-auto px-4 pt-6 space-y-6">
+
+        <!-- ==================== 第一章：基本輸入與轉型練習 (1~6題) ==================== -->
+        <section id="chapter-1" class="space-y-6">
+            <div class="bg-sky-950/60 border border-sky-500/30 rounded-2xl p-4 flex items-center justify-between">
+                <div>
+                    <h2 class="text-lg font-bold text-sky-300">📘 第一部分：基本輸入與轉型練習</h2>
+                    <p class="text-xs sm:text-sm text-slate-300 mt-1">學會使用 <code class="text-amber-300">input()</code> 接收資料，並透過 <code class="text-amber-300">int()</code> 與 <code class="text-amber-300">float()</code> 進行資料型別轉換！</p>
+                </div>
+                <span class="text-3xl hidden sm:block">⌨️</span>
+            </div>
+
+            <!-- 第 1 題：帶有提示訊息的輸入 -->
+            <div id="card-1" class="stage-card rounded-2xl p-5 sm:p-6 shadow-xl">
+                <div class="flex justify-between items-start gap-2 mb-3">
+                    <div>
+                        <span class="inline-block px-2.5 py-0.5 rounded-md bg-sky-500/20 text-sky-300 text-xs font-bold mb-1">關卡 01 • 範例體驗</span>
+                        <h3 class="text-lg font-bold text-white">1. 帶有提示訊息的輸入 (<span class="font-code text-amber-300">input & f-string</span>)</h3>
+                    </div>
+                    <span id="status-1" class="text-xs px-2.5 py-1 rounded-full bg-slate-700 text-slate-300 font-bold">待完成</span>
+                </div>
+                <p class="text-sm text-slate-300 mb-4">輸入您的名字，體驗 Python 的 <code class="text-sky-300">f"歡迎光臨，{user_name}！"</code> 字串格式化魔法。</p>
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <input type="text" id="in-1" placeholder="請輸入您的名字..." class="flex-1 bg-slate-900/90 border border-slate-600 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-sky-400">
+                    <button onclick="runTask1()" class="px-6 py-3 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 font-bold text-white shadow-lg active:scale-95 transition">
+                        ▶ 執行程式
+                    </button>
+                </div>
+                <div id="out-1" class="terminal-box rounded-xl p-4 mt-4 text-sm text-emerald-300 hidden"></div>
+            </div>
+
+            <!-- 第 2 題：基本輸入與字串結合 -->
+            <div id="card-2" class="stage-card rounded-2xl p-5 sm:p-6 shadow-xl">
+                <div class="flex justify-between items-start gap-2 mb-3">
+                    <div>
+                        <span class="inline-block px-2.5 py-0.5 rounded-md bg-sky-500/20 text-sky-300 text-xs font-bold mb-1">關卡 02 • 字串變數</span>
+                        <h3 class="text-lg font-bold text-white">2. 基本輸入與字串結合</h3>
+                    </div>
+                    <span id="status-2" class="text-xs px-2.5 py-1 rounded-full bg-slate-700 text-slate-300 font-bold">待完成</span>
+                </div>
+                <p class="text-sm text-slate-300 mb-3">告訴程式你最喜歡的動物是什麼，將結果存入變數 <code class="text-amber-300">animal</code>。</p>
+                <!-- 快捷建議標籤 -->
+                <div class="flex flex-wrap gap-2 mb-3">
+                    <span class="text-xs text-slate-400 py-1">快速填入：</span>
+                    <button onclick="document.getElementById('in-2').value='水豚君 🍊'" class="text-xs bg-slate-800 hover:bg-slate-700 px-2.5 py-1 rounded-lg border border-slate-600">水豚君 🍊</button>
+                    <button onclick="document.getElementById('in-2').value='柴犬 🐕'" class="text-xs bg-slate-800 hover:bg-slate-700 px-2.5 py-1 rounded-lg border border-slate-600">柴犬 🐕</button>
+                    <button onclick="document.getElementById('in-2').value='企鵝 🐧'" class="text-xs bg-slate-800 hover:bg-slate-700 px-2.5 py-1 rounded-lg border border-slate-600">企鵝 🐧</button>
+                </div>
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <input type="text" id="in-2" placeholder="你最喜歡的動物是什麼？" class="flex-1 bg-slate-900/90 border border-slate-600 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-sky-400">
+                    <button onclick="runTask2()" class="px-6 py-3 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 font-bold text-white shadow-lg active:scale-95 transition">
+                        ▶ 送出回答
+                    </button>
+                </div>
+                <div id="out-2" class="terminal-box rounded-xl p-4 mt-4 text-sm text-emerald-300 hidden"></div>
+            </div>
+
+            <!-- 第 3 題：轉型為整數 (int) 並進行計算 -->
+            <div id="card-3" class="stage-card rounded-2xl p-5 sm:p-6 shadow-xl">
+                <div class="flex justify-between items-start gap-2 mb-3">
+                    <div>
+                        <span class="inline-block px-2.5 py-0.5 rounded-md bg-sky-500/20 text-sky-300 text-xs font-bold mb-1">關卡 03 • int() 整數轉型</span>
+                        <h3 class="text-lg font-bold text-white">3. 2026 年齡計算機</h3>
+                    </div>
+                    <span id="status-3" class="text-xs px-2.5 py-1 rounded-full bg-slate-700 text-slate-300 font-bold">待完成</span>
+                </div>
+                <p class="text-sm text-slate-300 mb-4">從 <code class="text-amber-300">input()</code> 拿到的都是字串，用 <code class="text-amber-300">int()</code> 轉成整數後，計算 <code class="text-sky-300">2026 - birth_year</code>！</p>
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <input type="number" id="in-3" placeholder="請輸入出生西元年份 (例如: 2010)" class="flex-1 bg-slate-900/90 border border-slate-600 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-sky-400">
+                    <button onclick="runTask3()" class="px-6 py-3 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 font-bold text-white shadow-lg active:scale-95 transition">
+                        🎂 計算年紀
+                    </button>
+                </div>
+                <div id="out-3" class="terminal-box rounded-xl p-4 mt-4 text-sm text-emerald-300 hidden"></div>
+            </div>
+
+            <!-- 第 4 題：轉型為浮點數 (float) -->
+            <div id="card-4" class="stage-card rounded-2xl p-5 sm:p-6 shadow-xl">
+                <div class="flex justify-between items-start gap-2 mb-3">
+                    <div>
+                        <span class="inline-block px-2.5 py-0.5 rounded-md bg-sky-500/20 text-sky-300 text-xs font-bold mb-1">關卡 04 • float() 浮點數</span>
+                        <h3 class="text-lg font-bold text-white">4. 轉型為浮點數 (體重記錄)</h3>
+                    </div>
+                    <span id="status-4" class="text-xs px-2.5 py-1 rounded-full bg-slate-700 text-slate-300 font-bold">待完成</span>
+                </div>
+                <p class="text-sm text-slate-300 mb-4">體重常有小數點，請使用 <code class="text-amber-300">float()</code> 轉換並存入變數 <code class="text-amber-300">weight</code>（第 6 題會用到喔！）。</p>
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <input type="number" step="0.1" id="in-4" placeholder="請輸入你的體重(公斤)，例如: 55.5" class="flex-1 bg-slate-900/90 border border-slate-600 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-sky-400">
+                    <button onclick="runTask4()" class="px-6 py-3 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 font-bold text-white shadow-lg active:scale-95 transition">
+                        ⚖️ 記錄體重
+                    </button>
+                </div>
+                <div id="out-4" class="terminal-box rounded-xl p-4 mt-4 text-sm text-emerald-300 hidden"></div>
+            </div>
+
+            <!-- 第 5 題：綜合應用：簡易收銀機 -->
+            <div id="card-5" class="stage-card rounded-2xl p-5 sm:p-6 shadow-xl">
+                <div class="flex justify-between items-start gap-2 mb-3">
+                    <div>
+                        <span class="inline-block px-2.5 py-0.5 rounded-md bg-sky-500/20 text-sky-300 text-xs font-bold mb-1">關卡 05 • 多變數運算</span>
+                        <h3 class="text-lg font-bold text-white">5. 綜合應用：簡易收銀機 🧾</h3>
+                    </div>
+                    <span id="status-5" class="text-xs px-2.5 py-1 rounded-full bg-slate-700 text-slate-300 font-bold">待完成</span>
+                </div>
+                <p class="text-sm text-slate-300 mb-4">輸入商品單價 (<code class="text-amber-300">price</code>) 與購買數量 (<code class="text-amber-300">qty</code>)，自動結算總金額！</p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+                    <input type="number" id="in-5-price" placeholder="請輸入商品單價 (元)" class="bg-slate-900/90 border border-slate-600 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-sky-400">
+                    <input type="number" id="in-5-qty" placeholder="請輸入購買數量 (個)" class="bg-slate-900/90 border border-slate-600 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-sky-400">
+                </div>
+                <button onclick="runTask5()" class="w-full sm:w-auto px-6 py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 font-bold text-white shadow-lg active:scale-95 transition">
+                    💰 嗶！結帳計算
+                </button>
+                <div id="out-5" class="terminal-box rounded-xl p-4 mt-4 text-sm text-emerald-300 hidden"></div>
+            </div>
+
+            <!-- 第 6 題：進階挑戰：BMI 計算器 -->
+            <div id="card-6" class="stage-card rounded-2xl p-5 sm:p-6 shadow-xl">
+                <div class="flex justify-between items-start gap-2 mb-3">
+                    <div>
+                        <span class="inline-block px-2.5 py-0.5 rounded-md bg-amber-500/20 text-amber-300 text-xs font-bold mb-1">關卡 06 • 章節 BOSS</span>
+                        <h3 class="text-lg font-bold text-white">6. 進階挑戰：BMI 計算器 🏃</h3>
+                    </div>
+                    <span id="status-6" class="text-xs px-2.5 py-1 rounded-full bg-slate-700 text-slate-300 font-bold">待完成</span>
+                </div>
+                <p class="text-sm text-slate-300 mb-2">公式：<code class="text-sky-300">weight / ((height / 100) ** 2)</code></p>
+                <div class="text-xs bg-slate-900/80 border border-slate-700 rounded-lg px-3 py-2 mb-4 text-amber-200">
+                    📌 目前沿用第 4 題的體重 <code class="font-bold">weight</code>：<span id="bmi-weight-display" class="font-bold text-emerald-400">尚未設定 (請先完成第 4 題)</span>
+                </div>
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <input type="number" step="0.1" id="in-6" placeholder="請輸入身高(公分)，例如: 175" class="flex-1 bg-slate-900/90 border border-slate-600 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-sky-400">
+                    <button onclick="runTask6()" class="px-6 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 font-bold text-white shadow-lg active:scale-95 transition">
+                        📊 計算 BMI
+                    </button>
+                </div>
+                <div id="out-6" class="terminal-box rounded-xl p-4 mt-4 text-sm text-emerald-300 hidden"></div>
+            </div>
+
+            <div class="flex justify-end">
+                <button onclick="switchChapter(2)" class="px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 font-bold text-white shadow-lg transition flex items-center gap-2">
+                    前往第二章：生活情境與條件判斷 ➡️
+                </button>
+            </div>
+        </section>
+
+        <!-- ==================== 第二章：生活情境算術與 if 判斷式挑戰 (7~10題) ==================== -->
+        <section id="chapter-2" class="space-y-6 hidden">
+            <div class="bg-purple-950/60 border border-purple-500/30 rounded-2xl p-4 flex items-center justify-between">
+                <div>
+                    <h2 class="text-lg font-bold text-purple-300">🎮 第二部分：生活情境算術與 if 判斷式挑戰</h2>
+                    <p class="text-xs sm:text-sm text-slate-300 mt-1">運用 <code class="text-amber-300">//</code>、<code class="text-amber-300">%</code>、<code class="text-amber-300">**</code> 解決生活難題，並讓程式學會用 <code class="text-amber-300">if...else</code> 做決定！</p>
+                </div>
+                <span class="text-3xl hidden sm:block">⚖️</span>
+            </div>
+
+            <!-- 第 7 題：分雞塊大挑戰 -->
+            <div id="card-7" class="stage-card rounded-2xl p-5 sm:p-6 shadow-xl">
+                <div class="flex justify-between items-start gap-2 mb-3">
+                    <div>
+                        <span class="inline-block px-2.5 py-0.5 rounded-md bg-purple-500/20 text-purple-300 text-xs font-bold mb-1">關卡 07 • 取商數 // 與 取餘數 %</span>
+                        <h3 class="text-lg font-bold text-white">7. 分雞塊大挑戰 🍗</h3>
+                    </div>
+                    <span id="status-7" class="text-xs px-2.5 py-1 rounded-full bg-slate-700 text-slate-300 font-bold">待完成</span>
+                </div>
+                <p class="text-sm text-slate-300 mb-4">你和 3 位死黨（總共 4 人）放學去買了 67 塊麥克雞塊想要平分。點擊按鈕啟動 Python 算術分配！</p>
+                
+                <!-- 視覺化雞塊展示區 -->
+                <div id="nugget-visual" class="hidden grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
+                    <div class="bg-slate-900/90 border border-amber-500/40 rounded-xl p-3 text-center">
+                        <div class="text-2xl mb-1">🧑</div>
+                        <div class="text-xs text-slate-400">你</div>
+                        <div class="text-lg font-black text-amber-400">16 塊</div>
+                    </div>
+                    <div class="bg-slate-900/90 border border-amber-500/40 rounded-xl p-3 text-center">
+                        <div class="text-2xl mb-1">👦</div>
+                        <div class="text-xs text-slate-400">死黨 A</div>
+                        <div class="text-lg font-black text-amber-400">16 塊</div>
+                    </div>
+                    <div class="bg-slate-900/90 border border-amber-500/40 rounded-xl p-3 text-center">
+                        <div class="text-2xl mb-1">👧</div>
+                        <div class="text-xs text-slate-400">死黨 B</div>
+                        <div class="text-lg font-black text-amber-400">16 塊</div>
+                    </div>
+                    <div class="bg-slate-900/90 border border-amber-500/40 rounded-xl p-3 text-center">
+                        <div class="text-2xl mb-1">🧒</div>
+                        <div class="text-xs text-slate-400">死黨 C</div>
+                        <div class="text-lg font-black text-amber-400">16 塊</div>
+                    </div>
+                </div>
+
+                <button onclick="runTask7()" class="px-6 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-yellow-600 hover:from-amber-400 hover:to-yellow-500 font-bold text-slate-950 shadow-lg active:scale-95 transition">
+                    🍗 開始平分 67 塊雞塊 (67 // 4 與 67 % 4)
+                </button>
+                <div id="out-7" class="terminal-box rounded-xl p-4 mt-4 text-sm text-emerald-300 hidden"></div>
+            </div>
+
+            <!-- 第 8 題：手遊傷害計算 -->
+            <div id="card-8" class="stage-card rounded-2xl p-5 sm:p-6 shadow-xl">
+                <div class="flex justify-between items-start gap-2 mb-3">
+                    <div>
+                        <span class="inline-block px-2.5 py-0.5 rounded-md bg-purple-500/20 text-purple-300 text-xs font-bold mb-1">關卡 08 • 括號優先順序與次方 **</span>
+                        <h3 class="text-lg font-bold text-white">8. 手遊傷害計算：四次方爆擊大絕招 ⚡</h3>
+                    </div>
+                    <span id="status-8" class="text-xs px-2.5 py-1 rounded-full bg-slate-700 text-slate-300 font-bold">待完成</span>
+                </div>
+                <p class="text-sm text-slate-300 mb-4">基礎攻擊 <code class="text-sky-300">5</code>，被怪物降了 <code class="text-rose-400">3</code> 點攻擊力，立刻開啟「四次方」爆擊：<code class="text-amber-300">(5 - 3) ** 4</code>！</p>
+                
+                <button onclick="runTask8()" class="px-6 py-3 rounded-xl bg-gradient-to-r from-purple-500 to-pink-600 hover:from-purple-400 hover:to-pink-500 font-bold text-white shadow-lg active:scale-95 transition">
+                    💥 施放「四次方」爆擊大絕招！
+                </button>
+                <div id="out-8" class="terminal-box rounded-xl p-4 mt-4 text-sm text-emerald-300 hidden"></div>
+            </div>
+
+            <!-- 第 9 題：零用錢買珍奶 -->
+            <div id="card-9" class="stage-card rounded-2xl p-5 sm:p-6 shadow-xl">
+                <div class="flex justify-between items-start gap-2 mb-3">
+                    <div>
+                        <span class="inline-block px-2.5 py-0.5 rounded-md bg-purple-500/20 text-purple-300 text-xs font-bold mb-1">關卡 09 • if...else 條件判斷 (>=)</span>
+                        <h3 class="text-lg font-bold text-white">9. 零用錢買珍奶 (一杯 65 元) 🧋</h3>
+                    </div>
+                    <span id="status-9" class="text-xs px-2.5 py-1 rounded-full bg-slate-700 text-slate-300 font-bold">待完成</span>
+                </div>
+                <p class="text-sm text-slate-300 mb-4">放學好想喝一杯 65 元的珍珠奶茶，輸入你口袋裡的零用錢 (<code class="text-amber-300">money</code>)，看看買不買得起！</p>
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <input type="number" id="in-9" placeholder="請輸入口袋裡的零用錢有幾元..." class="flex-1 bg-slate-900/90 border border-slate-600 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-purple-400">
+                    <button onclick="runTask9()" class="px-6 py-3 rounded-xl bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-500 hover:to-amber-600 font-bold text-white shadow-lg active:scale-95 transition">
+                        🧋 結帳買珍奶
+                    </button>
+                </div>
+                <div id="out-9" class="terminal-box rounded-xl p-4 mt-4 text-sm text-emerald-300 hidden"></div>
+            </div>
+
+            <!-- 第 10 題：搶救 WiFi 密碼 -->
+            <div id="card-10" class="stage-card rounded-2xl p-5 sm:p-6 shadow-xl">
+                <div class="flex justify-between items-start gap-2 mb-3">
+                    <div>
+                        <span class="inline-block px-2.5 py-0.5 rounded-md bg-purple-500/20 text-purple-300 text-xs font-bold mb-1">關卡 10 • 字串相等判斷 (==)</span>
+                        <h3 class="text-lg font-bold text-white">10. 搶救班級 WiFi 密碼 📶</h3>
+                    </div>
+                    <span id="status-10" class="text-xs px-2.5 py-1 rounded-full bg-slate-700 text-slate-300 font-bold">待完成</span>
+                </div>
+                <p class="text-sm text-slate-300 mb-4">班上的 WiFi 密碼被更改了，據說密碼是 <code class="text-amber-300">"8888"</code>。輸入正確密碼才能過關連線喔！</p>
+                <div class="flex flex-col sm:flex-row gap-3">
+                    <input type="text" id="in-10" placeholder="請輸入班級 WiFi 密碼..." class="flex-1 bg-slate-900/90 border border-slate-600 rounded-xl px-4 py-3 text-white focus:outline-none focus:border-purple-400">
+                    <button onclick="runTask10()" class="px-6 py-3 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-600 hover:from-sky-400 hover:to-indigo-500 font-bold text-white shadow-lg active:scale-95 transition">
+                        📡 嘗試連線
+                    </button>
+                </div>
+                <div id="out-10" class="terminal-box rounded-xl p-4 mt-4 text-sm text-emerald-300 hidden"></div>
+            </div>
+
+            <div class="flex justify-between">
+                <button onclick="switchChapter(1)" class="px-5 py-3 rounded-xl bg-slate-700 hover:bg-slate-600 font-bold text-white transition">
+                    ⬅️ 上一章
+                </button>
+                <button onclick="switchChapter(3)" class="px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-bold text-white shadow-lg transition flex items-center gap-2">
+                    前往第三章：百寶袋與自動化迴圈 ➡️
+                </button>
+            </div>
+        </section>
+
+        <!-- ==================== 第三章：百寶袋 (List) 與 自動化機器人 (迴圈) (11~14題) ==================== -->
+        <section id="chapter-3" class="space-y-6 hidden">
+            <div class="bg-emerald-950/60 border border-emerald-500/30 rounded-2xl p-4 flex items-center justify-between">
+                <div>
+                    <h2 class="text-lg font-bold text-emerald-300">🎒 第三部分：百寶袋 (List) 與 自動化機器人 (迴圈)</h2>
+                    <p class="text-xs sm:text-sm text-slate-300 mt-1">操作串列索引與 <code class="text-amber-300">.append()</code>，並用 <code class="text-amber-300">for</code> 與 <code class="text-amber-300">while</code> 迴圈自動打怪跑操場！</p>
+                </div>
+                <span class="text-3xl hidden sm:block">⚔️</span>
+            </div>
+
+            <!-- 第 11 題：遊戲背包 -->
+            <div id="card-11" class="stage-card rounded-2xl p-5 sm:p-6 shadow-xl">
+                <div class="flex justify-between items-start gap-2 mb-3">
+                    <div>
+                        <span class="inline-block px-2.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 text-xs font-bold mb-1">關卡 11 • List 索引讀取 bag[2]</span>
+                        <h3 class="text-lg font-bold text-white">11. 遊戲背包：裝備最強武器 🗡️</h3>
+                    </div>
+                    <span id="status-11" class="text-xs px-2.5 py-1 rounded-full bg-slate-700 text-slate-300 font-bold">待完成</span>
+                </div>
+                <p class="text-sm text-slate-300 mb-4">串列的索引值 (Index) 從 0 開始數：<code class="text-amber-300">bag = ["木劍", "鐵劍", "勇者之劍"]</code></p>
+                
+                <!-- 背包格子視覺化 -->
+                <div class="grid grid-cols-3 gap-3 mb-4">
+                    <div id="slot-0" class="bg-slate-900/90 border border-slate-700 rounded-xl p-3 text-center transition">
+                        <div class="text-xs font-code text-slate-400 mb-1">bag[0]</div>
+                        <div class="text-2xl my-1">🪵</div>
+                        <div class="text-sm font-bold text-slate-300">木劍</div>
+                    </div>
+                    <div id="slot-1" class="bg-slate-900/90 border border-slate-700 rounded-xl p-3 text-center transition">
+                        <div class="text-xs font-code text-slate-400 mb-1">bag[1]</div>
+                        <div class="text-2xl my-1">🗡️</div>
+                        <div class="text-sm font-bold text-slate-300">鐵劍</div>
+                    </div>
+                    <div id="slot-2" class="bg-slate-900/90 border border-slate-700 rounded-xl p-3 text-center transition">
+                        <div class="text-xs font-code text-amber-400 mb-1">bag[2]</div>
+                        <div class="text-2xl my-1">⚔️</div>
+                        <div class="text-sm font-bold text-amber-300">勇者之劍</div>
+                    </div>
+                </div>
+
+                <button onclick="runTask11()" class="px-6 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 font-bold text-white shadow-lg active:scale-95 transition">
+                    ⚔️ 裝備勇者之劍 (bag[2])
+                </button>
+                <div id="out-11" class="terminal-box rounded-xl p-4 mt-4 text-sm text-emerald-300 hidden"></div>
+            </div>
+
+            <!-- 第 12 題：抓寶大師 -->
+            <div id="card-12" class="stage-card rounded-2xl p-5 sm:p-6 shadow-xl">
+                <div class="flex justify-between items-start gap-2 mb-3">
+                    <div>
+                        <span class="inline-block px-2.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 text-xs font-bold mb-1">關卡 12 • .append() 與 len()</span>
+                        <h3 class="text-lg font-bold text-white">12. 抓寶大師：收服卡比獸！ 🔴</h3>
+                    </div>
+                    <span id="status-12" class="text-xs px-2.5 py-1 rounded-full bg-slate-700 text-slate-300 font-bold">待完成</span>
+                </div>
+                <p class="text-sm text-slate-300 mb-4">原本有 <code class="text-amber-300">pokemon = ["皮卡丘", "伊布"]</code>，野生卡比獸出現了！快丟出寶貝球執行 <code class="text-sky-300">.append("卡比獸")</code>！</p>
+                
+                <!-- 寶可夢隊伍視覺化 -->
+                <div class="flex flex-wrap items-center gap-3 mb-4 bg-slate-900/80 p-4 rounded-xl border border-slate-700">
+                    <div class="px-3 py-2 rounded-lg bg-yellow-500/20 border border-yellow-500/40 text-yellow-200 font-bold text-sm">⚡ 皮卡丘</div>
+                    <div class="px-3 py-2 rounded-lg bg-amber-700/30 border border-amber-500/40 text-amber-200 font-bold text-sm">🦊 伊布</div>
+                    <div id="snorlax-slot" class="px-3 py-2 rounded-lg border border-dashed border-slate-500 text-slate-400 text-sm flex items-center gap-2">
+                        <span id="pokeball-icon" class="inline-block">🔴</span>
+                        <span id="snorlax-text">野生卡比獸等待捕捉中...</span>
+                    </div>
+                </div>
+
+                <button id="btn-catch" onclick="runTask12()" class="px-6 py-3 rounded-xl bg-gradient-to-r from-rose-500 to-red-600 hover:from-rose-400 hover:to-red-500 font-bold text-white shadow-lg active:scale-95 transition">
+                    🔴 丟出寶貝球捕捉卡比獸！
+                </button>
+                <div id="out-12" class="terminal-box rounded-xl p-4 mt-4 text-sm text-emerald-300 hidden"></div>
+            </div>
+
+            <!-- 第 13 題：體育課的惡夢：for 迴圈 -->
+            <div id="card-13" class="stage-card rounded-2xl p-5 sm:p-6 shadow-xl">
+                <div class="flex justify-between items-start gap-2 mb-3">
+                    <div>
+                        <span class="inline-block px-2.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 text-xs font-bold mb-1">關卡 13 • for 迴圈與 range(1, 4)</span>
+                        <h3 class="text-lg font-bold text-white">13. 體育課的惡夢：自動代跑操場 3 圈 🏃‍♂️</h3>
+                    </div>
+                    <span id="status-13" class="text-xs px-2.5 py-1 rounded-full bg-slate-700 text-slate-300 font-bold">待完成</span>
+                </div>
+                <p class="text-sm text-slate-300 mb-4"><code class="text-amber-300">range(1, 4)</code> 會依序產生數字 <code class="text-sky-300">1, 2, 3</code>，啟動程式機器人幫你跑完操場！</p>
+                
+                <!-- 操場進度動畫條 -->
+                <div class="bg-slate-900/90 border border-slate-700 rounded-xl p-4 mb-4">
+                    <div class="flex justify-between text-xs text-slate-400 mb-2">
+                        <span>起點 🚩</span>
+                        <span id="lap-indicator" class="text-emerald-400 font-bold">準備起跑 (0 / 3 圈)</span>
+                        <span>終點 🏁</span>
+                    </div>
+                    <div class="w-full h-4 bg-slate-800 rounded-full overflow-hidden relative">
+                        <div id="run-bar" class="h-full bg-gradient-to-r from-emerald-400 to-lime-400 transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                </div>
+
+                <button id="btn-run" onclick="runTask13()" class="px-6 py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-400 hover:to-green-500 font-bold text-white shadow-lg active:scale-95 transition">
+                    👟 點擊開跑 (執行 for 迴圈)
+                </button>
+                <div id="out-13" class="terminal-box rounded-xl p-4 mt-4 text-sm text-emerald-300 hidden"></div>
+            </div>
+
+            <!-- 第 14 題：挑戰大魔王：while 迴圈 -->
+            <div id="card-14" class="stage-card rounded-2xl p-5 sm:p-6 shadow-xl">
+                <div class="flex justify-between items-start gap-2 mb-3">
+                    <div>
+                        <span class="inline-block px-2.5 py-0.5 rounded-md bg-rose-500/20 text-rose-300 text-xs font-bold mb-1">關卡 14 • 最終大決戰 (while boss_hp > 0)</span>
+                        <h3 class="text-lg font-bold text-white">14. 挑戰大魔王：互動攻擊直到血量歸零 👹</h3>
+                    </div>
+                    <span id="status-14" class="text-xs px-2.5 py-1 rounded-full bg-slate-700 text-slate-300 font-bold">待完成</span>
+                </div>
+                <p class="text-sm text-slate-300 mb-4">魔王有 <code class="text-rose-400">3 滴血</code>，每次點擊攻擊會執行一次 <code class="text-amber-300">while</code> 迴圈讓 <code class="text-sky-300">boss_hp = boss_hp - 1</code>，直到血量歸零！</p>
+                
+                <!-- 魔王戰鬥舞台 -->
+                <div id="boss-arena" class="bg-slate-900/95 border border-rose-500/40 rounded-2xl p-5 mb-4 text-center relative overflow-hidden">
+                    <div id="boss-avatar" class="text-6xl mb-2 inline-block transition-transform duration-200">👹</div>
+                    <div class="text-base font-black text-rose-300 mb-2" id="boss-title">暗黑程式碼大魔王</div>
+                    <!-- 血條 -->
+                    <div class="max-w-xs mx-auto">
+                        <div class="flex justify-between text-xs font-bold mb-1">
+                            <span class="text-slate-400">HP 血量</span>
+                            <span id="boss-hp-text" class="text-rose-400">3 / 3 ❤️❤️❤️</span>
+                        </div>
+                        <div class="w-full h-3.5 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
+                            <div id="boss-hp-bar" class="h-full bg-gradient-to-r from-rose-600 to-red-400 transition-all duration-300" style="width: 100%"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap gap-3">
+                    <button id="btn-attack" onclick="runTask14()" class="px-6 py-3 rounded-xl bg-gradient-to-r from-rose-600 to-orange-600 hover:from-rose-500 hover:to-orange-500 font-bold text-white shadow-lg active:scale-95 transition">
+                        ⚔️ 攻擊魔王！(扣 1 滴血)
+                    </button>
+                    <button id="btn-reset-boss" onclick="resetBoss()" class="hidden px-4 py-3 rounded-xl bg-slate-700 hover:bg-slate-600 font-bold text-slate-200 text-sm transition">
+                        🔄 重新挑戰魔王
+                    </button>
+                </div>
+                <div id="out-14" class="terminal-box rounded-xl p-4 mt-4 text-sm text-emerald-300 hidden"></div>
+            </div>
+
+            <div class="flex justify-start">
+                <button onclick="switchChapter(2)" class="px-5 py-3 rounded-xl bg-slate-700 hover:bg-slate-600 font-bold text-white transition">
+                    ⬅️ 上一章
+                </button>
+            </div>
+        </section>
+
+        <!-- 全破關慶祝橫幅 (14關全數完成時顯示) -->
+        <div id="victory-banner" class="hidden animate-pop bg-gradient-to-r from-amber-500/20 via-emerald-500/20 to-sky-500/20 border-2 border-amber-400 rounded-3xl p-6 sm:p-8 text-center shadow-2xl">
+            <div class="text-5xl mb-3">🏆🎉🐍</div>
+            <h2 class="text-2xl sm:text-3xl font-black text-amber-300 mb-2">太神啦！恭喜全數 14 關破關！</h2>
+            <p class="text-slate-200 text-sm sm:text-base max-w-xl mx-auto mb-5">
+                你已經完美掌握了 Python 的 <span class="text-sky-300 font-bold">輸入與型別轉換</span>、<span class="text-purple-300 font-bold">算術運算與 if 條件判斷</span>，以及 <span class="text-emerald-300 font-bold">List 串列與 for/while 迴圈</span>！
+            </p>
+            <button onclick="launchConfetti()" class="px-6 py-3 rounded-xl bg-amber-400 hover:bg-amber-300 text-slate-950 font-black shadow-lg transition active:scale-95">
+                🎊 再放一次慶祝煙火！
+            </button>
+        </div>
+
+    </main>
+
+    <script>
+        // ================= 狀態管理 =================
+        const completedTasks = new Set();
+        let userWeight = null; // 儲存第 4 題的體重供第 6 題使用
+        let bossHp = 3;        // 第 14 題魔王血量
+        let soundEnabled = true;
+        let isRunningLap = false;
+
+        // ================= 音效系統 (Tone.js) =================
+        function playTone(type) {
+            if (!soundEnabled) return;
+            try {
+                if (Tone.context.state !== 'running') {
+                    Tone.start();
+                }
+                const synth = new Tone.Synth().toDestination();
+                const now = Tone.now();
+                if (type === 'success') {
+                    synth.triggerAttackRelease("C5", "16n", now);
+                    synth.triggerAttackRelease("E5", "16n", now + 0.08);
+                    synth.triggerAttackRelease("G5", "8n", now + 0.16);
+                } else if (type === 'error') {
+                    synth.triggerAttackRelease("A2", "8n", now);
+                } else if (type === 'hit') {
+                    const noise = new Tone.MembraneSynth().toDestination();
+                    noise.triggerAttackRelease("C2", "8n", now);
+                } else if (type === 'victory') {
+                    synth.triggerAttackRelease("C5", "16n", now);
+                    synth.triggerAttackRelease("E5", "16n", now + 0.1);
+                    synth.triggerAttackRelease("G5", "16n", now + 0.2);
+                    synth.triggerAttackRelease("C6", "4n", now + 0.3);
+                }
+            } catch (e) {
+                // 忽略瀏覽器音效自動播放限制錯誤
+            }
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            const btn = document.getElementById('sound-toggle');
+            btn.innerHTML = soundEnabled
+                ? `<span id="sound-icon">🔊</span> <span class="hidden sm:inline">音效開啟</span>`
+                : `<span id="sound-icon">🔇</span> <span class="hidden sm:inline">靜音中</span>`;
+        }
+
+        // ================= 輔助工具函式 =================
+        function showToast(msg) {
+            playTone('error');
+            const toast = document.getElementById('toast-box');
+            document.getElementById('toast-msg').textContent = msg;
+            toast.classList.remove('translate-y-24', 'opacity-0');
+            setTimeout(() => {
+                toast.classList.add('translate-y-24', 'opacity-0');
+            }, 2800);
+        }
+
+        function renderTerminal(taskId, lines) {
+            const out = document.getElementById(`out-${taskId}`);
+            out.innerHTML = lines.map(line => `<div class="leading-relaxed"><span class="text-slate-500 select-none mr-2">&gt;&gt;&gt;</span>${line}</div>`).join('');
+            out.classList.remove('hidden');
+            out.classList.remove('animate-pop');
+            void out.offsetWidth; // 觸發重繪以重播動畫
+            out.classList.add('animate-pop');
+        }
+
+        function markCompleted(taskId) {
+            const isNew = !completedTasks.has(taskId);
+            completedTasks.add(taskId);
+
+            // 更新卡片樣式
+            const card = document.getElementById(`card-${taskId}`);
+            card.classList.add('completed');
+            const status = document.getElementById(`status-${taskId}`);
+            status.textContent = '✅ 已過關';
+            status.className = 'text-xs px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold';
+
+            // 更新進度統計
+            const total = completedTasks.size;
+            document.getElementById('progress-text').textContent = total;
+            document.getElementById('progress-bar').style.width = `${(total / 14) * 100}%`;
+
+            // 更新各章節徽章
+            const ch1 = [1, 2, 3, 4, 5, 6].filter(id => completedTasks.has(id)).length;
+            const ch2 = [7, 8, 9, 10].filter(id => completedTasks.has(id)).length;
+            const ch3 = [11, 12, 13, 14].filter(id => completedTasks.has(id)).length;
+            document.getElementById('badge-ch1').textContent = `(${ch1}/6)`;
+            document.getElementById('badge-ch2').textContent = `(${ch2}/4)`;
+            document.getElementById('badge-ch3').textContent = `(${ch3}/4)`;
+
+            if (isNew) {
+                if (total === 14) {
+                    playTone('victory');
+                    document.getElementById('victory-banner').classList.remove('hidden');
+                    launchConfetti();
+                } else {
+                    playTone('success');
+                }
+            }
+        }
+
+        function switchChapter(ch) {
+            [1, 2, 3].forEach(i => {
+                const sec = document.getElementById(`chapter-${i}`);
+                const tab = document.getElementById(`tab-${i}`);
+                if (i === ch) {
+                    sec.classList.remove('hidden');
+                    tab.classList.remove('bg-slate-800', 'text-slate-300');
+                    tab.classList.add('bg-sky-600', 'text-white', 'shadow-md');
+                } else {
+                    sec.classList.add('hidden');
+                    tab.classList.add('bg-slate-800', 'text-slate-300');
+                    tab.classList.remove('bg-sky-600', 'text-white', 'shadow-md');
+                }
+            });
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // ================= 第一章任務邏輯 =================
+        function runTask1() {
+            const name = document.getElementById('in-1').value.trim();
+            if (!name) return showToast('請先輸入您的名字喔！');
+            renderTerminal(1, [
+                `請輸入您的名字：${name}`,
+                `<span class="text-amber-300 font-bold">歡迎光臨，${name}！</span>`,
+                `<span class="text-slate-500">------------------------------</span>`
+            ]);
+            markCompleted(1);
+        }
+
+        function runTask2() {
+            const animal = document.getElementById('in-2').value.trim();
+            if (!animal) return showToast('請輸入你最喜歡的動物！');
+            renderTerminal(2, [
+                `你最喜歡的動物是什麼？${animal}`,
+                `<span class="text-amber-300 font-bold">原來你喜歡 ${animal} 呀！</span>`
+            ]);
+            markCompleted(2);
+        }
+
+        function runTask3() {
+            const raw = document.getElementById('in-3').value;
+            const birthYear = parseInt(raw, 10);
+            if (isNaN(birthYear) || birthYear < 1900 || birthYear > 2026) {
+                return showToast('請輸入合理的出生西元年份 (例如 2010)！');
+            }
+            const age = 2026 - birthYear;
+            renderTerminal(3, [
+                `請輸入你的出生西元年份：${birthYear}`,
+                `<span class="text-amber-300 font-bold">你今年的年紀是 ${age} 歲</span>`
+            ]);
+            markCompleted(3);
+        }
+
+        function runTask4() {
+            const raw = document.getElementById('in-4').value;
+            const weight = parseFloat(raw);
+            if (isNaN(weight) || weight <= 0 || weight > 500) {
+                return showToast('請輸入有效的體重數字 (例如 55.5)！');
+            }
+            userWeight = weight;
+            document.getElementById('bmi-weight-display').textContent = `${userWeight} 公斤 (已就緒 ✅)`;
+            renderTerminal(4, [
+                `請輸入你的體重(公斤)：${weight}`,
+                `<span class="text-amber-300 font-bold">你的體重是 ${weight} 公斤</span>`
+            ]);
+            markCompleted(4);
+        }
+
+        function runTask5() {
+            const price = parseInt(document.getElementById('in-5-price').value, 10);
+            const qty = parseInt(document.getElementById('in-5-qty').value, 10);
+            if (isNaN(price) || price < 0 || isNaN(qty) || qty <= 0) {
+                return showToast('請輸入正確的商品單價與購買數量！');
+            }
+            const total = price * qty;
+            renderTerminal(5, [
+                `請輸入商品單價：${price}`,
+                `請輸入購買數量：${qty}`,
+                `<span class="text-amber-300 font-bold">總共花費了 ${total} 元</span>`
+            ]);
+            markCompleted(5);
+        }
+
+        function runTask6() {
+            if (userWeight === null) {
+                return showToast('請先完成第 4 題輸入體重，才能計算 BMI 喔！');
+            }
+            const height = parseFloat(document.getElementById('in-6').value);
+            if (isNaN(height) || height <= 50 || height > 300) {
+                return showToast('請輸入正確的身高公分數 (例如 175)！');
+            }
+            const bmi = userWeight / Math.pow(height / 100, 2);
+            let statusText = '';
+            if (bmi < 18.5) statusText = ' (體重過輕 🍃)';
+            else if (bmi < 24) statusText = ' (健康體位 💪)';
+            else statusText = ' (體重過重 🍔)';
+
+            renderTerminal(6, [
+                `請輸入你的身高(公分)：${height}`,
+                `<span class="text-amber-300 font-bold">你的 BMI 值為 ${bmi.toFixed(2)}</span><span class="text-sky-300">${statusText}</span>`
+            ]);
+            markCompleted(6);
+        }
+
+        // ================= 第二章任務邏輯 =================
+        function runTask7() {
+            const vis = document.getElementById('nugget-visual');
+            vis.classList.remove('hidden');
+            vis.classList.add('grid', 'animate-pop');
+            renderTerminal(7, [
+                `你和3位死黨（總共4人）放學去買了67塊麥克雞塊想要平分。`,
+                `每個人可以分到 <span class="text-amber-300 font-bold">${Math.floor(67 / 4)}</span> 塊雞塊 (67 // 4)`,
+                `最後盤子裡會剩下 <span class="text-rose-400 font-bold">${67 % 4}</span> 塊雞塊 (67 % 4)`
+            ]);
+            markCompleted(7);
+        }
+
+        function runTask8() {
+            const card = document.getElementById('card-8');
+            card.classList.add('animate-shake');
+            setTimeout(() => card.classList.remove('animate-shake'), 450);
+
+            const dmg = Math.pow(5 - 3, 4);
+            renderTerminal(8, [
+                `你的角色基礎攻擊是5，被怪物降了3點攻擊力，但你立刻開啟了「四次方」爆擊大絕招！`,
+                `<span class="text-amber-300 font-bold text-base">💥 最終的傷害值是 ${dmg} 點！ ((5 - 3) ** 4 = 16)</span>`
+            ]);
+            markCompleted(8);
+        }
+
+        function runTask9() {
+            const money = parseInt(document.getElementById('in-9').value, 10);
+            if (isNaN(money) || money < 0) {
+                return showToast('請輸入有效的零用錢金額！');
+            }
+            if (money >= 65) {
+                renderTerminal(9, [
+                    `請輸入你口袋裡的零用錢有幾元：${money}`,
+                    `<span class="text-emerald-300 font-bold">🧋 太棒了，買得起珍奶！(還剩下 ${money - 65} 元)</span>`
+                ]);
+            } else {
+                renderTerminal(9, [
+                    `請輸入你口袋裡的零用錢有幾元：${money}`,
+                    `<span class="text-rose-400 font-bold">💧 錢不夠 QQ，只好去裝飲水機的水了... (還差 ${65 - money} 元)</span>`
+                ]);
+            }
+            markCompleted(9);
+        }
+
+        function runTask10() {
+            const pwd = document.getElementById('in-10').value;
+            if (!pwd) return showToast('請輸入密碼！');
+
+            if (pwd === "8888") {
+                renderTerminal(10, [
+                    `請輸入班級 WiFi 密碼：${pwd}`,
+                    `<span class="text-emerald-300 font-bold">📶 連線成功！可以開始上網了！</span>`
+                ]);
+                markCompleted(10);
+            } else {
+                const card = document.getElementById('card-10');
+                card.classList.add('animate-shake');
+                setTimeout(() => card.classList.remove('animate-shake'), 450);
+                playTone('error');
+                renderTerminal(10, [
+                    `請輸入班級 WiFi 密碼：${pwd}`,
+                    `<span class="text-rose-400 font-bold">❌ 密碼錯誤！還是乖乖看課本吧！(提示：密碼是 8888)</span>`
+                ]);
+            }
+        }
+
+        // ================= 第三章任務邏輯 =================
+        function runTask11() {
+            const slot2 = document.getElementById('slot-2');
+            slot2.classList.remove('border-slate-700');
+            slot2.classList.add('border-amber-400', 'bg-amber-500/20', 'scale-105', 'shadow-lg');
+
+            renderTerminal(11, [
+                `['木劍', '鐵劍', '勇者之劍']`,
+                `<span class="text-amber-300 font-bold">⚔️ 我裝備了 勇者之劍！</span>`
+            ]);
+            markCompleted(11);
+        }
+
+        function runTask12() {
+            const ball = document.getElementById('pokeball-icon');
+            const slot = document.getElementById('snorlax-slot');
+            const text = document.getElementById('snorlax-text');
+            const btn = document.getElementById('btn-catch');
+
+            btn.disabled = true;
+            ball.classList.add('animate-wobble');
+            text.textContent = '寶貝球搖晃中...';
+
+            setTimeout(() => {
+                ball.classList.remove('animate-wobble');
+                ball.textContent = '💤';
+                slot.className = 'px-3 py-2 rounded-lg bg-teal-500/20 border border-teal-400 text-teal-200 font-bold text-sm flex items-center gap-2 animate-pop';
+                text.textContent = '卡比獸 (已收服！)';
+                btn.disabled = false;
+                btn.textContent = '✅ 已成功收服卡比獸';
+
+                renderTerminal(12, [
+                    `pokemon.append("卡比獸")`,
+                    `<span class="text-amber-300 font-bold">🎉 我現在總共有 3 隻寶可夢！</span>`
+                ]);
+                markCompleted(12);
+            }, 900);
+        }
+
+        function runTask13() {
+            if (isRunningLap) return;
+            isRunningLap = true;
+            const btn = document.getElementById('btn-run');
+            const bar = document.getElementById('run-bar');
+            const indicator = document.getElementById('lap-indicator');
+            const out = document.getElementById('out-13');
+
+            btn.disabled = true;
+            out.innerHTML = '';
+            out.classList.remove('hidden');
+            bar.style.width = '0%';
+
+            let lap = 1;
+            const interval = setInterval(() => {
+                bar.style.width = `${(lap / 3) * 100}%`;
+                indicator.textContent = `衝刺中！已完成 (${lap} / 3 圈)`;
+                out.innerHTML += `<div class="leading-relaxed animate-pop"><span class="text-slate-500 select-none mr-2">&gt;&gt;&gt;</span>呼～我已經跑完第 <span class="text-amber-300 font-bold">${lap}</span> 圈了！</div>`;
+                playTone('hit');
+
+                if (lap === 3) {
+                    clearInterval(interval);
+                    isRunningLap = false;
+                    btn.disabled = false;
+                    indicator.textContent = '🏁 跑完全程！(3 / 3 圈)';
+                    markCompleted(13);
+                }
+                lap++;
+            }, 650);
+        }
+
+        function runTask14() {
+            if (bossHp <= 0) return;
+
+            const avatar = document.getElementById('boss-avatar');
+            const hpBar = document.getElementById('boss-hp-bar');
+            const hpText = document.getElementById('boss-hp-text');
+            const out = document.getElementById('out-14');
+
+            // 震動與音效
+            playTone('hit');
+            avatar.classList.add('animate-shake');
+            setTimeout(() => avatar.classList.remove('animate-shake'), 400);
+
+            if (out.classList.contains('hidden')) {
+                out.innerHTML = '';
+                out.classList.remove('hidden');
+            }
+
+            // 執行一次 while 迴圈邏輯
+            const remaining = bossHp - 1;
+            out.innerHTML += `<div class="leading-relaxed animate-pop"><span class="text-slate-500 select-none mr-2">&gt;&gt;&gt;</span>攻擊魔王！魔王剩下 <span class="text-rose-400 font-bold">${remaining}</span> 滴血</div>`;
+            bossHp = remaining;
+
+            // 更新魔王 UI
+            const hearts = '❤️'.repeat(bossHp) + '🖤'.repeat(3 - bossHp);
+            hpText.textContent = `${bossHp} / 3 ${hearts}`;
+            hpBar.style.width = `${(bossHp / 3) * 100}%`;
+
+            if (bossHp === 0) {
+                avatar.textContent = '💥';
+                setTimeout(() => { avatar.textContent = '🏳️'; }, 400);
+                document.getElementById('boss-title').textContent = '魔王已被打敗！';
+                document.getElementById('btn-attack').disabled = true;
+                document.getElementById('btn-attack').classList.add('opacity-50', 'cursor-not-allowed');
+                document.getElementById('btn-reset-boss').classList.remove('hidden');
+
+                out.innerHTML += `<div class="leading-relaxed animate-pop mt-1"><span class="text-slate-500 select-none mr-2">&gt;&gt;&gt;</span><span class="text-amber-300 font-bold text-base">🏆 恭喜過關！魔王被打敗了！</span></div>`;
+                markCompleted(14);
+            }
+        }
+
+        function resetBoss() {
+            bossHp = 3;
+            document.getElementById('boss-avatar').textContent = '👹';
+            document.getElementById('boss-title').textContent = '暗黑程式碼大魔王';
+            document.getElementById('boss-hp-text').textContent = '3 / 3 ❤️❤️❤️';
+            document.getElementById('boss-hp-bar').style.width = '100%';
+            const btnAtk = document.getElementById('btn-attack');
+            btnAtk.disabled = false;
+            btnAtk.classList.remove('opacity-50', 'cursor-not-allowed');
+            document.getElementById('btn-reset-boss').classList.add('hidden');
+            document.getElementById('out-14').innerHTML = '';
+            document.getElementById('out-14').classList.add('hidden');
+        }
+
+        // ================= 全破關彩帶慶祝特效 =================
+        function launchConfetti() {
+            const canvas = document.getElementById('confetti-canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+
+            const colors = ['#fbbf24', '#34d399', '#38bdf8', '#f472b6', '#a78bfa'];
+            const particles = Array.from({ length: 120 }, () => ({
+                x: Math.random() * canvas.width,
+                y: Math.random() * canvas.height - canvas.height,
+                r: Math.random() * 6 + 4,
+                d: Math.random() * 120,
+                color: colors[Math.floor(Math.random() * colors.length)],
+                tilt: Math.random() * 10 - 5,
+                tiltAngle: 0,
+                tiltAngleInc: Math.random() * 0.07 + 0.05
+            }));
+
+            let frame = 0;
+            function draw() {
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+                particles.forEach(p => {
+                    p.tiltAngle += p.tiltAngleInc;
+                    p.y += (Math.cos(p.d) + 3 + p.r / 2) * 0.8;
+                    p.tilt = Math.sin(p.tiltAngle) * 12;
+
+                    ctx.beginPath();
+                    ctx.lineWidth = p.r;
+                    ctx.strokeStyle = p.color;
+                    ctx.moveTo(p.x + p.tilt + p.r / 2, p.y);
+                    ctx.lineTo(p.x + p.tilt, p.y + p.tilt + p.r / 2);
+                    ctx.stroke();
+                });
+
+                frame++;
+                if (frame < 180) {
+                    requestAnimationFrame(draw);
+                } else {
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                }
+            }
+            draw();
+        }
+    </script>
+</body>
+</html>
